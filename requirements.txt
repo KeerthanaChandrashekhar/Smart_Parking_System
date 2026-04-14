@@ -1,0 +1,28 @@
+# ╔══════════════════════════════════════════════════════════════════════╗
+# ║  ParkSense — Automated Real-Time Parking Occupancy & Reservation    ║
+# ║  requirements.txt                                                    ║
+# ╚══════════════════════════════════════════════════════════════════════╝
+
+# ── Core computer vision ────────────────────────────────────────────────────
+opencv-python>=4.8.0          # Video capture, Canny detection, drawing
+numpy>=1.24.0                 # Array operations
+
+# ── Web dashboard ───────────────────────────────────────────────────────────
+flask>=3.0.0                  # REST API + Jinja2 templates
+flask-cors>=4.0.0             # Allow cross-origin requests (optional)
+
+# ── Data persistence ─────────────────────────────────────────────────────────
+# pickle (stdlib — no install needed)
+
+# ── Optional: CNN classifier (only needed if using --use-cnn flag) ──────────
+# tensorflow>=2.13.0          # Uncomment to enable MobileNetV2 classifier
+# Pillow>=10.0.0              # Image preprocessing for CNN
+
+# ── Development / utilities ──────────────────────────────────────────────────
+python-dotenv>=1.0.0          # Environment variable management
+gunicorn>=21.0.0              # Production WSGI server (Linux/Mac)
+
+# ── PKLot Dataset ────────────────────────────────────────────────────────────
+# Download manually from Kaggle:
+# https://www.kaggle.com/datasets/ammarnassanalhajali/pklot-dataset
+# kaggle datasets download -d ammarnassanalhajali/pklot-dataset

@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ParkSense — Smart Parking Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;500;700;900&family=Barlow:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+/* ═══════════════════════════════════════════════
+   DESIGN: Industrial Smart-City Terminal
+   Palette: Deep navy + acid green + amber alert
+   ══════════════════════════════════════════════ */
+:root{
+  --bg:        #080d14;
+  --bg2:       #0e1620;
+  --bg3:       #141e2c;
+  --border:    #1e2e42;
+  --green:     #00e676;
+  --amber:     #ffab00;
+  --red:       #ff3d3d;
+  --blue:      #29b6f6;
+  --text:      #c8d8e8;
+  --muted:     #4a6278;
+  --font-mono: 'Share Tech Mono', monospace;
+  --font-cond: 'Barlow Condensed', sans-serif;
+  --font-body: 'Barlow', sans-serif;
+  --radius:    4px;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font-body)}
+
+/* ── Scanline overlay ── */
+body::before{
+  content:'';position:fixed;inset:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.12) 2px,rgba(0,0,0,.12) 4px);
+  pointer-events:none;z-index:9999;
+}
+
+/* ── Top bar ── */
+header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 28px;background:var(--bg2);
+  border-bottom:1px solid var(--border);
+  position:sticky;top:0;z-index:100;
+}
+.logo{font-family:var(--font-cond);font-weight:900;font-size:1.6rem;letter-spacing:.12em;color:var(--green);text-transform:uppercase;}
+.logo span{color:var(--muted);font-weight:300;}
+.clock{font-family:var(--font-mono);font-size:.9rem;color:var(--muted);}
+.status-pill{
+  display:flex;align-items:center;gap:8px;
+  font-family:var(--font-mono);font-size:.75rem;color:var(--muted);
+}
+.pulse{width:8px;height:8px;border-radius:50%;background:var(--green);
+       animation:pulse 1.5s ease infinite;}
+@keyframes pulse{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(0,230,118,.5)}
+                  50%{opacity:.6;box-shadow:0 0 0 6px rgba(0,230,118,0)}}
+
+/* ── Main grid ── */
+main{display:grid;grid-template-columns:1fr 340px;gap:0;height:calc(100vh - 57px);}
+.left-panel{padding:24px;overflow-y:auto;border-right:1px solid var(--border);}
+.right-panel{padding:24px;overflow-y:auto;background:var(--bg2);}
+
+/* ── Section title ── */
+.sec-title{
+  font-family:var(--font-cond);font-weight:700;font-size:.72rem;
+  letter-spacing:.2em;text-transform:uppercase;color:var(--muted);
+  border-bottom:1px solid var(--border);padding-bottom:8px;margin-bottom:16px;
+}
+
+/* ── Stat cards ── */
+.stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px;}
+.stat-card{
+  background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);
+  padding:16px;position:relative;overflow:hidden;
+}
+.stat-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+}
+.stat-card.vacant::before{background:var(--green);}
+.stat-card.occupied::before{background:var(--amber);}
+.stat-card.reserved::before{background:var(--blue);}
+.stat-value{
+  font-family:var(--font-cond);font-weight:900;font-size:3.2rem;
+  line-height:1;margin-bottom:4px;
+}
+.stat-card.vacant .stat-value{color:var(--green);}
+.stat-card.occupied .stat-value{color:var(--amber);}
+.stat-card.reserved .stat-value{color:var(--blue);}
+.stat-label{font-family:var(--font-mono);font-size:.7rem;color:var(--muted);letter-spacing:.1em;}
+.stat-bar{margin-top:12px;height:3px;background:var(--border);border-radius:2px;overflow:hidden;}
+.stat-bar-fill{height:100%;transition:width .6s ease;border-radius:2px;}
+.vacant .stat-bar-fill{background:var(--green);}
+.occupied .stat-bar-fill{background:var(--amber);}
+.reserved .stat-bar-fill{background:var(--blue);}
+
+/* ── Slot grid ── */
+.slot-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));
+  gap:8px;margin-bottom:24px;
+}
+.slot-cell{
+  aspect-ratio:1.6;border-radius:var(--radius);border:1px solid var(--border);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  cursor:pointer;transition:all .2s;position:relative;overflow:hidden;
+  font-family:var(--font-mono);
+}
+.slot-cell.vacant{background:rgba(0,230,118,.08);border-color:var(--green);}
+.slot-cell.occupied{background:rgba(255,171,0,.08);border-color:var(--amber);cursor:default;}
+.slot-cell.reserved{background:rgba(41,182,246,.12);border-color:var(--blue);cursor:default;}
+
+.slot-cell:hover.vacant{background:rgba(0,230,118,.18);transform:translateY(-1px);}
+.slot-id{font-size:.65rem;color:var(--muted);}
+.slot-icon{font-size:1.1rem;margin:2px 0;}
+.slot-status{font-size:.55rem;letter-spacing:.08em;text-transform:uppercase;}
+.slot-cell.vacant .slot-status{color:var(--green);}
+.slot-cell.occupied .slot-status{color:var(--amber);}
+.slot-cell.reserved .slot-status{color:var(--blue);}
+
+/* ── Demo badge ── */
+.demo-badge{
+  display:inline-flex;align-items:center;gap:6px;
+  background:rgba(255,171,0,.12);border:1px solid var(--amber);
+  color:var(--amber);font-family:var(--font-mono);font-size:.7rem;
+  padding:4px 10px;border-radius:2px;margin-bottom:16px;
+}
+
+/* ── Prediction panel ── */
+.prediction-box{
+  background:var(--bg3);border:1px solid var(--border);
+  border-radius:var(--radius);padding:16px;margin-bottom:16px;
+}
+.prediction-box p{font-size:.85rem;line-height:1.6;color:var(--text);}
+.prediction-box strong{color:var(--green);}
+
+/* ── Forecast card ── */
+.forecast-row{display:flex;align-items:center;gap:12px;margin-top:12px;}
+.forecast-badge{
+  font-family:var(--font-cond);font-weight:900;font-size:2.2rem;color:var(--blue);
+  background:rgba(41,182,246,.1);border:1px solid rgba(41,182,246,.3);
+  padding:6px 14px;border-radius:var(--radius);
+}
+.forecast-text{font-size:.8rem;color:var(--muted);}
+
+/* ── Reservation list ── */
+.res-list{display:flex;flex-direction:column;gap:8px;margin-bottom:16px;}
+.res-item{
+  background:var(--bg3);border:1px solid var(--border);
+  border-left:3px solid var(--blue);border-radius:var(--radius);
+  padding:10px 12px;font-family:var(--font-mono);font-size:.75rem;
+}
+.res-item .ri-top{display:flex;justify-content:space-between;margin-bottom:4px;}
+.res-item .ri-slot{color:var(--blue);font-weight:bold;}
+.res-item .ri-exp{color:var(--muted);}
+.res-item .ri-name{color:var(--text);}
+.btn-cancel{
+  margin-top:6px;background:transparent;border:1px solid var(--red);
+  color:var(--red);font-family:var(--font-mono);font-size:.68rem;
+  padding:2px 8px;border-radius:2px;cursor:pointer;transition:all .15s;
+}
+.btn-cancel:hover{background:rgba(255,61,61,.12);}
+.no-res{color:var(--muted);font-family:var(--font-mono);font-size:.8rem;padding:8px 0;}
+
+/* ── Modal ── */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.7);
+  display:none;align-items:center;justify-content:center;z-index:200;
+  backdrop-filter:blur(4px);
+}
+.modal-overlay.open{display:flex;}
+.modal{
+  background:var(--bg2);border:1px solid var(--border);
+  border-top:2px solid var(--green);border-radius:var(--radius);
+  padding:28px;width:360px;animation:slideUp .25s ease;
+}
+@keyframes slideUp{from{transform:translateY(20px);opacity:0}to{transform:none;opacity:1}}
+.modal h2{font-family:var(--font-cond);font-weight:900;font-size:1.4rem;
+           letter-spacing:.08em;color:var(--green);margin-bottom:20px;}
+.form-group{margin-bottom:14px;}
+.form-group label{display:block;font-family:var(--font-mono);font-size:.7rem;
+                   color:var(--muted);margin-bottom:6px;letter-spacing:.1em;}
+.form-group input{
+  width:100%;background:var(--bg3);border:1px solid var(--border);
+  color:var(--text);font-family:var(--font-mono);font-size:.85rem;
+  padding:8px 12px;border-radius:var(--radius);outline:none;transition:border .2s;
+}
+.form-group input:focus{border-color:var(--green);}
+.modal-actions{display:flex;gap:10px;margin-top:20px;}
+.btn-primary{
+  flex:1;background:var(--green);color:#000;border:none;
+  font-family:var(--font-cond);font-weight:700;font-size:1rem;
+  letter-spacing:.1em;padding:10px;border-radius:var(--radius);
+  cursor:pointer;transition:all .15s;text-transform:uppercase;
+}
+.btn-primary:hover{background:#00c162;}
+.btn-ghost{
+  flex:1;background:transparent;border:1px solid var(--border);
+  color:var(--muted);font-family:var(--font-cond);font-weight:500;
+  font-size:1rem;padding:10px;border-radius:var(--radius);
+  cursor:pointer;transition:all .15s;text-transform:uppercase;letter-spacing:.1em;
+}
+.btn-ghost:hover{border-color:var(--text);color:var(--text);}
+
+/* ── Toast ── */
+.toast{
+  position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);
+  background:var(--bg2);border:1px solid var(--green);border-radius:var(--radius);
+  padding:12px 24px;font-family:var(--font-mono);font-size:.82rem;color:var(--green);
+  transition:transform .3s ease;z-index:300;white-space:nowrap;
+}
+.toast.show{transform:translateX(-50%) translateY(0);}
+.toast.error{border-color:var(--red);color:var(--red);}
+
+/* ── Occupancy bar ── */
+.occ-bar-wrap{margin-bottom:20px;}
+.occ-bar{height:6px;background:var(--border);border-radius:3px;overflow:hidden;display:flex;}
+.occ-seg-occ{background:var(--amber);transition:width .6s ease;}
+.occ-seg-res{background:var(--blue);transition:width .6s ease;}
+.occ-seg-vac{background:var(--green);transition:width .6s ease;}
+.occ-legend{display:flex;gap:16px;margin-top:8px;}
+.occ-legend span{font-family:var(--font-mono);font-size:.68rem;color:var(--muted);
+                  display:flex;align-items:center;gap:5px;}
+.dot{width:7px;height:7px;border-radius:50%;}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar{width:4px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+
+/* ── Responsive ── */
+@media(max-width:860px){
+  main{grid-template-columns:1fr;height:auto;}
+  .right-panel{border-top:1px solid var(--border);}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Park<span>Sense</span></div>
+  <div class="status-pill"><div class="pulse"></div><span id="sys-status">LIVE FEED</span></div>
+  <div class="clock" id="clock">--:--:--</div>
+</header>
+
+<main>
+  <!-- ═══ LEFT: MAP + STATS ═══ -->
+  <div class="left-panel">
+
+    <div id="demo-banner" style="display:none">
+      <div class="demo-badge">⚠ DEMO MODE — Run occupancy_detector.py for live feed</div>
+    </div>
+
+    <div class="sec-title">Occupancy Overview</div>
+
+    <!-- Stat cards -->
+    <div class="stats-row">
+      <div class="stat-card vacant">
+        <div class="stat-value" id="cnt-vacant">--</div>
+        <div class="stat-label">VACANT</div>
+        <div class="stat-bar"><div class="stat-bar-fill" id="bar-vacant" style="width:0%"></div></div>
+      </div>
+      <div class="stat-card occupied">
+        <div class="stat-value" id="cnt-occupied">--</div>
+        <div class="stat-label">OCCUPIED</div>
+        <div class="stat-bar"><div class="stat-bar-fill" id="bar-occupied" style="width:0%"></div></div>
+      </div>
+      <div class="stat-card reserved">
+        <div class="stat-value" id="cnt-reserved">--</div>
+        <div class="stat-label">RESERVED</div>
+        <div class="stat-bar"><div class="stat-bar-fill" id="bar-reserved" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <!-- Compound bar -->
+    <div class="occ-bar-wrap">
+      <div class="occ-bar">
+        <div class="occ-seg-occ" id="seg-occ" style="width:0%"></div>
+        <div class="occ-seg-res" id="seg-res" style="width:0%"></div>
+        <div class="occ-seg-vac" id="seg-vac" style="width:100%"></div>
+      </div>
+      <div class="occ-legend">
+        <span><div class="dot" style="background:var(--amber)"></div>Occupied</span>
+        <span><div class="dot" style="background:var(--blue)"></div>Reserved</span>
+        <span><div class="dot" style="background:var(--green)"></div>Vacant</span>
+      </div>
+    </div>
+
+    <!-- Slot grid -->
+    <div class="sec-title">Parking Slots — click a vacant slot to reserve</div>
+    <div class="slot-grid" id="slot-grid">
+      <div style="color:var(--muted);font-family:var(--font-mono);font-size:.8rem">Loading…</div>
+    </div>
+
+  </div>
+
+  <!-- ═══ RIGHT: SIDEBAR ═══ -->
+  <div class="right-panel">
+
+    <!-- Prediction -->
+    <div class="sec-title">AI Prediction</div>
+    <div class="prediction-box">
+      <p id="suggestion-text">Analysing occupancy patterns…</p>
+      <div class="forecast-row">
+        <div class="forecast-badge" id="forecast-count">--</div>
+        <div class="forecast-text" id="forecast-text">Predicted vacant slots next hour</div>
+      </div>
+    </div>
+
+    <!-- Active reservations -->
+    <div class="sec-title">Active Reservations</div>
+    <div class="res-list" id="res-list">
+      <div class="no-res">No active reservations.</div>
+    </div>
+
+    <!-- Quick stats -->
+    <div class="sec-title">System Info</div>
+    <div class="prediction-box">
+      <p style="font-family:var(--font-mono);font-size:.72rem;color:var(--muted);line-height:2">
+        Dataset: <span style="color:var(--text)">PKLot (Kaggle)</span><br>
+        Classifier: <span style="color:var(--text)">Canny Edge Density</span><br>
+        Reservation TTL: <span style="color:var(--text)">15 min</span><br>
+        Refresh: <span style="color:var(--text)">3 sec</span><br>
+        Last update: <span style="color:var(--green)" id="last-update">--</span>
+      </p>
+    </div>
+
+  </div>
+</main>
+
+<!-- ═══ RESERVE MODAL ═══ -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h2>Reserve Slot #<span id="modal-slot-id">--</span></h2>
+    <div class="form-group">
+      <label>Your Name</label>
+      <input type="text" id="inp-name" placeholder="Jane Smith" maxlength="40"/>
+    </div>
+    <div class="form-group">
+      <label>Licence Plate</label>
+      <input type="text" id="inp-plate" placeholder="KA 01 AB 1234" maxlength="12"
+             style="text-transform:uppercase"/>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="confirmReserve()">Confirm Reserve</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TOAST ═══ -->
+<div class="toast" id="toast"></div>
+
+<script>
+/* ════════════════════════════════════════════
+   ParkSense Dashboard JS
+   ════════════════════════════════════════════ */
+
+let selectedSlot = null;
+let totalSlots   = 1;
+
+// ── Clock ──────────────────────────────────────────────────────────────────
+function updateClock(){
+  document.getElementById('clock').textContent =
+    new Date().toLocaleTimeString('en-IN',{hour12:false});
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── Toast ──────────────────────────────────────────────────────────────────
+function toast(msg, isError=false){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast' + (isError?' error':'');
+  setTimeout(()=>t.classList.add('show'), 10);
+  setTimeout(()=>t.classList.remove('show'), 3500);
+}
+
+// ── State refresh ──────────────────────────────────────────────────────────
+async function refreshState(){
+  try{
+    const r = await fetch('/api/state');
+    const d = await r.json();
+    applyState(d);
+  }catch(e){ console.warn('State fetch failed', e); }
+}
+
+function applyState(d){
+  totalSlots = d.total || 1;
+  const v = d.vacant, o = d.occupied, res = d.reserved;
+
+  // Cards
+  set('cnt-vacant',   v);
+  set('cnt-occupied', o);
+  set('cnt-reserved', res);
+  pct('bar-vacant',   v / totalSlots * 100);
+  pct('bar-occupied', o / totalSlots * 100);
+  pct('bar-reserved', res / totalSlots * 100);
+
+  // Compound bar
+  pct('seg-occ', o   / totalSlots * 100);
+  pct('seg-res', res / totalSlots * 100);
+  pct('seg-vac', v   / totalSlots * 100);
+
+  // Demo banner
+  document.getElementById('demo-banner').style.display = d._demo ? 'block' : 'none';
+
+  // Slot grid
+  renderSlots(d.slots || []);
+
+  // Timestamp
+  const ts = d.timestamp ? new Date(d.timestamp).toLocaleTimeString('en-IN',{hour12:false}) : '--';
+  set('last-update', ts);
+}
+
+function renderSlots(slots){
+  const grid = document.getElementById('slot-grid');
+  grid.innerHTML = '';
+  slots.forEach(s => {
+    const el = document.createElement('div');
+    el.className = `slot-cell ${s.status}`;
+    el.innerHTML = `
+      <div class="slot-id">#${s.id}</div>
+      <div class="slot-icon">${icon(s.status)}</div>
+      <div class="slot-status">${s.status}</div>`;
+    if(s.status === 'vacant'){
+      el.addEventListener('click', ()=>openModal(s.id));
+    }
+    grid.appendChild(el);
+  });
+}
+
+function icon(status){
+  return status==='vacant' ? '🟢' : status==='reserved' ? '🔵' : '🟡';
+}
+
+// ── Reservations ───────────────────────────────────────────────────────────
+async function refreshReservations(){
+  try{
+    const r = await fetch('/api/reservations');
+    const data = await r.json();
+    renderReservations(data);
+  }catch(e){}
+}
+
+function renderReservations(list){
+  const el = document.getElementById('res-list');
+  if(!list.length){
+    el.innerHTML = '<div class="no-res">No active reservations.</div>';
+    return;
+  }
+  el.innerHTML = list.map(r=>`
+    <div class="res-item">
+      <div class="ri-top">
+        <span class="ri-slot">Slot #${r.slot_id}</span>
+        <span class="ri-exp">Expires ${r.expires_str}</span>
+      </div>
+      <div class="ri-name">${r.name} ${r.plate ? '· '+r.plate : ''}</div>
+      <button class="btn-cancel" onclick="cancelReservation(${r.slot_id})">Cancel</button>
+    </div>`).join('');
+}
+
+async function cancelReservation(slotId){
+  try{
+    const r = await fetch(`/api/reserve/${slotId}`,{method:'DELETE'});
+    const d = await r.json();
+    if(d.success){ toast(`Reservation for slot #${slotId} cancelled.`); refresh(); }
+    else toast(d.error||'Error', true);
+  }catch(e){ toast('Network error',true); }
+}
+
+// ── Modal ──────────────────────────────────────────────────────────────────
+function openModal(slotId){
+  selectedSlot = slotId;
+  document.getElementById('modal-slot-id').textContent = slotId;
+  document.getElementById('inp-name').value  = '';
+  document.getElementById('inp-plate').value = '';
+  document.getElementById('modal').classList.add('open');
+  setTimeout(()=>document.getElementById('inp-name').focus(), 200);
+}
+
+function closeModal(){
+  document.getElementById('modal').classList.remove('open');
+  selectedSlot = null;
+}
+
+async function confirmReserve(){
+  if(!selectedSlot) return;
+  const name  = document.getElementById('inp-name').value.trim();
+  const plate = document.getElementById('inp-plate').value.trim().toUpperCase();
+  if(!name){ toast('Please enter your name.',true); return; }
+
+  try{
+    const r = await fetch(`/api/reserve/${selectedSlot}`,{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({name, plate}),
+    });
+    const d = await r.json();
+    closeModal();
+    if(d.success){
+      toast(`✓ Slot #${selectedSlot} reserved until ${d.expires_str}`);
+      refresh();
+    } else {
+      toast(d.error||'Reservation failed.', true);
+    }
+  }catch(e){ toast('Network error.', true); }
+}
+
+// Close modal on overlay click
+document.getElementById('modal').addEventListener('click', e=>{
+  if(e.target.id==='modal') closeModal();
+});
+
+// ── Prediction ─────────────────────────────────────────────────────────────
+async function refreshPrediction(){
+  try{
+    const [sg, fc] = await Promise.all([
+      fetch('/api/predict/suggestion').then(r=>r.json()),
+      fetch('/api/predict/forecast').then(r=>r.json()),
+    ]);
+    document.getElementById('suggestion-text').innerHTML = sg.suggestion || '—';
+    if(fc.forecast_vacant !== null && fc.forecast_vacant !== undefined){
+      set('forecast-count', fc.forecast_vacant);
+      document.getElementById('forecast-text').textContent =
+        `Predicted vacant slots at ${fc.label} (${fc.confidence}% confidence)`;
+    }
+  }catch(e){}
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+function set(id, val){ const el=document.getElementById(id); if(el) el.textContent=val; }
+function pct(id, v)  { const el=document.getElementById(id); if(el) el.style.width=Math.max(0,Math.min(100,v))+'%'; }
+
+// ── Full refresh ───────────────────────────────────────────────────────────
+async function refresh(){
+  await Promise.all([refreshState(), refreshReservations()]);
+}
+
+// ── Bootstrap ─────────────────────────────────────────────────────────────
+refresh();
+refreshPrediction();
+setInterval(refresh, 3000);
+setInterval(refreshPrediction, 30000);
+</script>
+</body>
+</html>
